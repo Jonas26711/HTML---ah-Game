@@ -1,4 +1,37 @@
-<!DOCTYPE html><html lang="de"><head><meta charset="UTF-8"><title>Neon Defender</title><style>*{box-sizing:border-box;margin:0;padding:0;user-select:none}body{background:#030408;color:#fff;font-family:sans-serif;display:flex;justify-content:center;align-items:center;height:100vh}#w{position:relative;border:2px solid #00f3ff;background:#070b19}canvas{display:block;cursor:crosshair}#h{position:absolute;top:8px;left:12px;right:12px;display:flex;justify-content:space-between;font-weight:bold;font-size:13px;pointer-events:none}#m{position:absolute;inset:0;background:rgba(3,4,10,.94);display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:12px}h1{font-size:22px;color:#00f3ff;margin-bottom:6px}p{color:#bbb;margin-bottom:8px;font-size:12px}.r{display:flex;gap:5px;margin-bottom:8px;flex-wrap:wrap;justify-content:center}.b{background:#111629;border:1px solid #444;color:#ccc;padding:5px 8px;border-radius:8px;cursor:pointer;font-size:11px;font-weight:bold}.b.a{border-color:#00f3ff;color:#00f3ff;background:rgba(0,243,255,.15)}#g{background:linear-gradient(90deg,#00f3ff,#ff007f);color:#fff;border:none;padding:10px 26px;font-size:15px;font-weight:bold;border-radius:20px;cursor:pointer;margin-top:4px}.hide{display:none!important}</style></head><body><div id="w"><canvas id="c" width="500" height="620"></canvas><div id="h"><span>PKT: <b id="sc">0</b> <b id="cb" style="color:#ffae00"></b> | MAX: <b id="hs">0</b></span><span id="lv">❤️❤️❤️</span></div><div id="m"><h1 id="ti">NEON DEFENDER ULTIMATE</h1><p id="de">Maus/WASD • Klick/Space • P=Pause<br>Upgrades: S=Schild • 3X=Multi • RF=Speed • SL=Slow • DR=Drohne • +1=Leben • EMP=Bombe</p><div class="r" id="wR"><button class="b a" data-w="0">⚡ Laser</button><button class="b" data-w="1">💥 Schrot</button><button class="b" data-w="2">🔦 Railgun</button><button class="b" data-w="3">🚀 Raketen</button></div><div class="r" id="dR"><button class="b" data-d="0">NORMAL</button><button class="b a" data-d="1">SCHWER</button><button class="b" data-d="2">ALPTRAUM</button></div><button id="g">STARTEN</button></div></div><script>
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>Neon Defender Ultimate</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;user-select:none}
+body{background:#030408;color:#fff;font-family:sans-serif;display:flex;justify-content:center;align-items:center;height:100vh}
+#w{position:relative;border:2px solid #00f3ff;background:#070b19}
+canvas{display:block;cursor:crosshair}
+#h{position:absolute;top:8px;left:12px;right:12px;display:flex;justify-content:space-between;font-weight:bold;font-size:13px;pointer-events:none}
+#m{position:absolute;inset:0;background:rgba(3,4,10,.94);display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:12px}
+h1{font-size:22px;color:#00f3ff;margin-bottom:6px}
+p{color:#bbb;margin-bottom:8px;font-size:12px}
+.r{display:flex;gap:5px;margin-bottom:8px;flex-wrap:wrap;justify-content:center}
+.b{background:#111629;border:1px solid #444;color:#ccc;padding:5px 8px;border-radius:8px;cursor:pointer;font-size:11px;font-weight:bold}
+.b.a{border-color:#00f3ff;color:#00f3ff;background:rgba(0,243,255,.15)}
+#g{background:linear-gradient(90deg,#00f3ff,#ff007f);color:#fff;border:none;padding:10px 26px;font-size:15px;font-weight:bold;border-radius:20px;cursor:pointer;margin-top:4px}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<div id="w">
+<canvas id="c" width="500" height="620"></canvas>
+<div id="h"><span>PKT: <b id="sc">0</b> <b id="cb" style="color:#ffae00"></b> | MAX: <b id="hs">0</b></span><span id="lv">❤️❤️❤️</span></div>
+<div id="m">
+<h1 id="ti">NEON DEFENDER ULTIMATE</h1>
+<p id="de">Maus/WASD • Klick/Space • P=Pause<br>Upgrades: S=Schild • 3X=Multi • RF=Speed • SL=Slow • DR=Drohne • +1=Leben • EMP=Bombe</p>
+<div class="r" id="wR"><button class="b a" data-w="0">⚡ Laser</button><button class="b" data-w="1">💥 Schrot</button><button class="b" data-w="2">🔦 Railgun</button><button class="b" data-w="3">🚀 Raketen</button></div>
+<div class="r" id="dR"><button class="b" data-d="0">NORMAL</button><button class="b a" data-d="1">SCHWER</button><button class="b" data-d="2">ALPTRAUM</button></div>
+<button id="g">STARTEN</button>
+</div>
+</div>
+<script>
 const c=document.getElementById('c'),x=c.getContext('2d'),scE=document.getElementById('sc'),cbE=document.getElementById('cb'),hsE=document.getElementById('hs'),lvE=document.getElementById('lv'),m=document.getElementById('m'),ti=document.getElementById('ti'),de=document.getElementById('de'),go=document.getElementById('g');
 let wp=0,df=1,ac=null;
 document.querySelectorAll('#wR .b').forEach(z=>z.onclick=()=>{document.querySelectorAll('#wR .b').forEach(q=>q.classList.remove('a'));z.classList.add('a');wp=+z.dataset.w});
