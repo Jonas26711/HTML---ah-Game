@@ -1,1 +1,307 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Neon Space Shooter</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body {
+      background: #070913;
+      color: #fff;
+      font-family: Arial, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+    #box {
+      position: relative;
+      border: 2px solid #00f3ff;
+      border-radius: 8px;
+      box-shadow: 0 0 25px rgba(0, 243, 255, 0.3);
+      background: #0b0f22;
+    }
+    canvas { display: block; cursor: crosshair; }
+    #hud {
+      position: absolute;
+      top: 12px; left: 16px; right: 16px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 18px;
+      font-weight: bold;
+      pointer-events: none;
+      text-shadow: 0 0 6px #00f3ff;
+    }
+    #menu {
+      position: absolute;
+      inset: 0;
+      background: rgba(7, 9, 19, 0.88);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 20px;
+    }
+    #menu h1 {
+      font-size: 38px;
+      color: #00f3ff;
+      text-shadow: 0 0 15px #00f3ff;
+      margin-bottom: 12px;
+    }
+    #menu p { color: #cbd5e1; margin-bottom: 22px; line-height: 1.5; max-width: 420px; }
+    #startBtn {
+      background: linear-gradient(90deg, #00f3ff, #ff007f);
+      border: none;
+      color: #fff;
+      font-size: 20px;
+      font-weight: bold;
+      padding: 14px 34px;
+      border-radius: 30px;
+      cursor: pointer;
+    }
+    #startBtn:hover { transform: scale(1.05); }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div id="box">
+    <canvas id="game" width="600" height="720"></canvas>
+    <div id="hud">
+      <div>PUNKTE: <span id="score">0</span> | REKORD: <span id="best">0</span></div>
+      <div id="lives">❤️❤️❤️</div>
+    </div>
+    <div id="menu">
+      <h1 id="title">NEON DEFENDER</h1>
+      <p id="desc">Steuere mit <b>Maus</b> oder <b>Pfeiltasten / WASD</b>.<br>Schieße mit <b>Klick</b> oder <b>Leertaste</b>.<br>Sammle <b>S</b> (Schild) und <b>3X</b> (Dreifach-Laser)!</p>
+      <button id="startBtn">SPIEL STARTEN</button>
+    </div>
+  </div>
 
+  <script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const bestEl = document.getElementById('best');
+    const livesEl = document.getElementById('lives');
+    const menu = document.getElementById('menu');
+    const titleEl = document.getElementById('title');
+    const descEl = document.getElementById('desc');
+    const startBtn = document.getElementById('startBtn');
+
+    let audioCtx = null;
+    function beep(freq, endFreq, dur, type) {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(endFreq, audioCtx.currentTime + dur);
+        gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + dur);
+      } catch (e) {}
+    }
+
+    let running = false;
+    let score = 0;
+    let best = Number(localStorage.getItem('neonBest') || 0);
+    bestEl.textContent = best;
+    let frame = 0;
+
+    const player = { x: 300, y: 640, r: 18, lives: 3, shield: false, triple: 0, cd: 0, inv: 0 };
+    let bullets = [], enemies = [], items = [], sparks = [], stars = [];
+    for (let i = 0; i < 60; i++) stars.push({ x: Math.random() * 600, y: Math.random() * 720, s: Math.random() * 2 + 1 });
+
+    const keys = {};
+    let mouseOn = false, mouseDown = false;
+    window.addEventListener('keydown', e => {
+      keys[e.code] = true;
+      if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyA','KeyD','KeyW','KeyS'].includes(e.code)) mouseOn = false;
+      if (e.code === 'Space' && running) e.preventDefault();
+    });
+    window.addEventListener('keyup', e => keys[e.code] = false);
+    canvas.addEventListener('mousemove', e => {
+      if (!running) return;
+      const rect = canvas.getBoundingClientRect();
+      player.x = Math.max(20, Math.min(580, e.clientX - rect.left));
+      player.y = Math.max(50, Math.min(700, e.clientY - rect.top));
+      mouseOn = true;
+    });
+    canvas.addEventListener('mousedown', () => mouseDown = true);
+    window.addEventListener('mouseup', () => mouseDown = false);
+
+    function boom(x, y, color, n) {
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2, v = Math.random() * 4 + 1;
+        sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, color });
+      }
+    }
+
+    function updateHUD() {
+      scoreEl.textContent = score;
+      if (score > best) { best = score; localStorage.setItem('neonBest', best); bestEl.textContent = best; }
+      livesEl.textContent = '❤️'.repeat(Math.max(0, player.lives));
+    }
+
+    startBtn.addEventListener('click', () => {
+      score = 0; frame = 0;
+      player.x = 300; player.y = 640; player.lives = 3; player.shield = false; player.triple = 0; player.inv = 0;
+      bullets = []; enemies = []; items = []; sparks = [];
+      updateHUD();
+      running = true;
+      menu.classList.add('hidden');
+      requestAnimationFrame(loop);
+    });
+
+    function loop() {
+      if (!running) return;
+      frame++;
+      const level = 1 + Math.floor(score / 250) * 0.25;
+
+      stars.forEach(s => { s.y += s.s * level; if (s.y > 720) { s.y = 0; s.x = Math.random() * 600; } });
+
+      if (!mouseOn) {
+        if (keys['ArrowLeft'] || keys['KeyA']) player.x -= 6;
+        if (keys['ArrowRight'] || keys['KeyD']) player.x += 6;
+        if (keys['ArrowUp'] || keys['KeyW']) player.y -= 6;
+        if (keys['ArrowDown'] || keys['KeyS']) player.y += 6;
+        player.x = Math.max(20, Math.min(580, player.x));
+        player.y = Math.max(50, Math.min(700, player.y));
+      }
+
+      if (player.cd > 0) player.cd--;
+      if (player.triple > 0) player.triple--;
+      if (player.inv > 0) player.inv--;
+
+      if ((keys['Space'] || mouseDown) && player.cd === 0) {
+        player.cd = 11;
+        beep(720, 150, 0.1, 'sawtooth');
+        if (player.triple > 0) {
+          bullets.push({ x: player.x, y: player.y - 20, vx: 0, vy: -10, c: '#ff007f' });
+          bullets.push({ x: player.x - 10, y: player.y - 12, vx: -1.8, vy: -9.8, c: '#ff007f' });
+          bullets.push({ x: player.x + 10, y: player.y - 12, vx: 1.8, vy: -9.8, c: '#ff007f' });
+        } else {
+          bullets.push({ x: player.x, y: player.y - 20, vx: 0, vy: -10, c: '#00f3ff' });
+        }
+      }
+
+      for (let i = bullets.length - 1; i >= 0; i--) {
+        bullets[i].x += bullets[i].vx;
+        bullets[i].y += bullets[i].vy;
+        if (bullets[i].y < -20) bullets.splice(i, 1);
+      }
+
+      if (frame % Math.max(18, Math.floor(52 - level * 5)) === 0) {
+        const drone = Math.random() < 0.35;
+        const r = drone ? 18 : Math.random() * 12 + 16;
+        enemies.push({
+          x: Math.random() * (600 - r * 2) + r, y: -r, r,
+          vx: drone ? (Math.random() - 0.5) * 3 : (Math.random() - 0.5) * 0.7,
+          vy: (Math.random() * 2 + 1.8) * level,
+          hp: drone ? 2 : 1, drone, rot: 0
+        });
+      }
+
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        const e = enemies[i];
+        e.x += e.vx; e.y += e.vy; e.rot += 0.03;
+        if (e.x < e.r || e.x > 600 - e.r) e.vx *= -1;
+
+        let hit = false;
+        for (let j = bullets.length - 1; j >= 0; j--) {
+          if (Math.hypot(e.x - bullets[j].x, e.y - bullets[j].y) < e.r + 5) {
+            boom(bullets[j].x, bullets[j].y, '#00f3ff', 4);
+            bullets.splice(j, 1);
+            e.hp--;
+            if (e.hp <= 0) {
+              beep(150, 35, 0.22, 'square');
+              boom(e.x, e.y, e.drone ? '#ff007f' : '#ffae00', 18);
+              score += e.drone ? 25 : 10;
+              updateHUD();
+              if (Math.random() < 0.2) items.push({ x: e.x, y: e.y, t: Math.random() < 0.5 ? 'S' : '3X' });
+              enemies.splice(i, 1);
+              hit = true;
+              break;
+            }
+          }
+        }
+        if (hit) continue;
+
+        if (Math.hypot(e.x - player.x, e.y - player.y) < e.r + 14) {
+          enemies.splice(i, 1);
+          if (player.shield) {
+            player.shield = false;
+            beep(180, 40, 0.2, 'square');
+            boom(player.x, player.y, '#00f3ff', 22);
+          } else if (player.inv === 0) {
+            player.lives--;
+            player.inv = 80;
+            beep(110, 45, 0.3, 'sawtooth');
+            boom(player.x, player.y, '#ff2a55', 26);
+            updateHUD();
+            if (player.lives <= 0) {
+              running = false;
+              titleEl.textContent = 'GAME OVER';
+              descEl.innerHTML = 'Punktzahl: <b style="color:#00f3ff">' + score + '</b> | Rekord: <b>' + best + '</b>';
+              startBtn.textContent = 'NOCHMAL SPIELEN';
+              menu.classList.remove('hidden');
+              return;
+            }
+          }
+          continue;
+        }
+        if (e.y > 750) enemies.splice(i, 1);
+      }
+
+      for (let i = items.length - 1; i >= 0; i--) {
+        items[i].y += 2.3;
+        if (Math.hypot(items[i].x - player.x, items[i].y - player.y) < 30) {
+          beep(450, 880, 0.2, 'sine');
+          if (items[i].t === 'S') player.shield = true; else player.triple = 420;
+          score += 15; updateHUD();
+          items.splice(i, 1);
+continue;
+}
+if (items[i].y > 740) items.splice(i, 1);
+}
+for (let i = sparks.length - 1; i >= 0; i--) {
+sparks[i].x += sparks[i].vx; sparks[i].y += sparks[i].vy; sparks[i].life -= 0.03;
+if (sparks[i].life <= 0) sparks.splice(i, 1);
+}
+ctx.clearRect(0, 0, 600, 720);
+ctx.fillStyle = '#fff';
+stars.forEach(s => ctx.fillRect(s.x, s.y, s.s, s.s));
+items.forEach(it => {
+ctx.beginPath(); ctx.arc(it.x, it.y, 13, 0, Math.PI * 2);
+ctx.strokeStyle = it.t === 'S' ? '#00f3ff' : '#ff007f'; ctx.lineWidth = 2; ctx.stroke();
+ctx.fillStyle = '#fff'; ctx.font = 'bold 12px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+ctx.fillText(it.t, it.x, it.y);
+});
+bullets.forEach(b => { ctx.fillStyle = b.c; ctx.fillRect(b.x - 2, b.y - 10, 4, 16); });
+enemies.forEach(e => {
+ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(e.rot);
+ctx.strokeStyle = e.drone ? '#ff007f' : '#ffae00'; ctx.lineWidth = 2;
+ctx.beginPath();
+if (e.drone) { ctx.moveTo(0, e.r); ctx.lineTo(-e.r, -e.r * 0.7); ctx.lineTo(e.r, -e.r * 0.7); }
+else { ctx.arc(0, 0, e.r, 0, Math.PI * 2); }
+ctx.closePath(); ctx.stroke(); ctx.restore();
+});
+if (player.inv % 10 < 5) {
+ctx.save(); ctx.translate(player.x, player.y);
+ctx.strokeStyle = '#00f3ff'; ctx.lineWidth = 2.5;
+ctx.beginPath(); ctx.moveTo(0, -20); ctx.lineTo(-16, 15); ctx.lineTo(0, 9); ctx.lineTo(16, 15); ctx.closePath(); ctx.stroke();
+if (player.shield) { ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.stroke(); }
+ctx.restore();
+}
+sparks.forEach(sp => { ctx.globalAlpha = sp.life; ctx.fillStyle = sp.color; ctx.fillRect(sp.x, sp.y, 3, 3); });
+ctx.globalAlpha = 1;
+requestAnimationFrame(loop);
+}
