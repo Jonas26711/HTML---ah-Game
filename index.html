@@ -131,11 +131,19 @@ function bm(X,Y,C,N){for(let i=0;i<N;i++){const a=Math.random()*6.28,v=Math.rand
 function pts(q){sc+=Math.round(q*cb*(df===0?1:(df===1?1.5:2.5)));scE.textContent=sc;if(sc>hs){hs=sc;localStorage.setItem('nOmg',hs);hsE.textContent=hs}cT=130;cb=Math.min(6,cb+.5);cbE.textContent=cb>1?'x'+cb.toFixed(1):''}
 function hit(){if(p.sh){p.sh=0;shk=10;bp(180,40,.2,'square');bm(p.x,p.y,'#00f3ff',15);return}if(p.iv>0)return;p.lv--;p.iv=70;shk=15;cb=1;cbE.textContent='';bp(110,45,.3,'sawtooth');bm(p.x,p.y,'#ff2a55',20);lvE.textContent='❤️'.repeat(Math.max(0,p.lv));if(p.lv<=0){run=false;cancelAnimationFrame(loopId);ti.textContent='GAME OVER';de.innerHTML='Punkte: <b>'+sc+'</b> | Rekord: <b>'+hs+'</b>';go.textContent='NOCHMAL';m.classList.remove('hide')}}
 
+function spawnOne(lvl){
+  const rT=Math.random(),tp=rT<.3?'ast':(rT<.52?'trk':(rT<.72?'zig':(rT<.88?'sht':'kam')));
+  const r=tp==='ast'?Math.random()*9+14:(tp==='sht'?19:(tp==='kam'?13:15));
+  const vy=tp==='kam'?4.8*lvl:(Math.random()*1.8+2.2)*lvl;
+  e.push({x:Math.random()*(520-r*2)+r,y:-r,r,tp,vy,vx:(Math.random()-.5)*2,hp:tp==='sht'?4:(tp==='ast'||tp==='kam'?1:2),cd:45,t:0,frz:0});
+}
+
 go.onclick=()=>{
   cancelAnimationFrame(loopId);
   sc=0;fr=0;shk=0;cb=1;cT=0;nB=650;bs=null;bCnt=0;pa=false;slot=1;
   p={x:260,y:560,lv:df===2?2:3,sh:0,tr:0,rf:0,sl:0,dr:0,cd:0,iv:0};
   b=[];eb=[];e=[];it=[];pt=[];
+  spawnOne(1.2);spawnOne(1.2);
   scE.textContent=0;cbE.textContent='';lvE.textContent='❤️'.repeat(p.lv);updWHud();
   run=true;m.classList.add('hide');
   loopId=requestAnimationFrame(lp);
@@ -221,12 +229,7 @@ function lp(){
   }
 
   const rt=Math.max(10,Math.floor((40-lv*5)/(df===2?1.35:1)));
-  if(!bs&&fr%rt===0){
-    const rT=Math.random(),tp=rT<.3?'ast':(rT<.52?'trk':(rT<.72?'zig':(rT<.88?'sht':'kam')));
-    const r=tp==='ast'?Math.random()*9+14:(tp==='sht'?19:(tp==='kam'?13:15));
-    const vy=tp==='kam'?4.8*lv:(Math.random()*1.8+2.2)*lv;
-    e.push({x:Math.random()*(520-r*2)+r,y:-r,r,tp,vy,vx:(Math.random()-.5)*2,hp:tp==='sht'?4:(tp==='ast'||tp==='kam'?1:2),cd:45,t:0,frz:0});
-  }
+  if(!bs&&fr%rt===0)spawnOne(lv);
 
   for(let i=e.length-1;i>=0;i--){
     const E=e[i];const fMult=E.frz>0?.35:1;if(E.frz>0)E.frz--;
